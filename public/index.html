@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clerk User Exporter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0b0d;
+      --surface:   #111318;
+      --border:    #1e2330;
+      --border-hi: #2e3550;
+      --accent:    #4fffb0;
+      --accent-dim:#1a7a50;
+      --warn:      #ff6b6b;
+      --text:      #e8ecf4;
+      --muted:     #5a6380;
+      --mono:      'IBM Plex Mono', monospace;
+      --display:   'Syne', sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 14px;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── grid noise bg ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(78,255,176,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(78,255,176,.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── glow orb ── */
+    body::after {
+      content: '';
+      position: fixed;
+      top: -20%;
+      right: -10%;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(78,255,176,.07) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+
+    /* ── card ── */
+    .card {
+      width: 100%;
+      max-width: 600px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      box-shadow: 0 0 0 1px rgba(78,255,176,.04), 0 40px 80px rgba(0,0,0,.6);
+      animation: fadeUp .5s ease both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── card header ── */
+    .card-header {
+      padding: 28px 32px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .logo-mark {
+      width: 40px;
+      height: 40px;
+      background: var(--accent);
+      border-radius: 2px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .logo-mark svg { display: block; }
+
+    .card-title {
+      font-family: var(--display);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -.3px;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      letter-spacing: .02em;
+    }
+
+    /* ── card body ── */
+    .card-body {
+      padding: 28px 32px;
+    }
+
+    /* ── label ── */
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    /* ── input row ── */
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .key-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      transition: border-color .2s;
+      outline: none;
+    }
+
+    .key-input::placeholder { color: var(--muted); }
+    .key-input:focus { border-color: var(--accent-dim); }
+    .key-input.error { border-color: var(--warn); }
+
+    /* toggle show/hide */
+    .toggle-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 10px 12px;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      transition: color .2s, border-color .2s;
+      flex-shrink: 0;
+    }
+    .toggle-btn:hover { color: var(--accent); border-color: var(--accent-dim); }
+
+    /* ── export button ── */
+    .export-btn {
+      margin-top: 20px;
+      width: 100%;
+      padding: 13px 24px;
+      background: var(--accent);
+      color: #000;
+      border: none;
+      border-radius: 3px;
+      font-family: var(--display);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background .2s, transform .1s, opacity .2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .export-btn:hover:not(:disabled) { background: #7fffcc; }
+    .export-btn:active:not(:disabled) { transform: scale(.99); }
+    .export-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ── status panel ── */
+    .status-panel {
+      margin-top: 20px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+      display: none;
+    }
+    .status-panel.visible { display: block; }
+
+    .status-header {
+      padding: 8px 14px;
+      background: rgba(78,255,176,.05);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .dot.pulsing { animation: pulse 1s ease-in-out infinite; }
+
+    @keyframes pulse {
+      0%,100% { opacity: 1; }
+      50%      { opacity: .2; }
+    }
+
+    .log-area {
+      padding: 12px 14px;
+      max-height: 200px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .log-area::-webkit-scrollbar { width: 4px; }
+    .log-area::-webkit-scrollbar-track { background: transparent; }
+    .log-area::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 2px; }
+
+    .log-line {
+      font-size: 12px;
+      color: var(--muted);
+      animation: slideIn .2s ease both;
+    }
+    .log-line.accent { color: var(--accent); }
+    .log-line.error  { color: var(--warn); }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-6px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    /* ── progress bar ── */
+    .prog-wrap {
+      margin: 0 14px 12px;
+      height: 2px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .prog-bar {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width .4s ease;
+      border-radius: 2px;
+    }
+    .prog-bar.indeterminate {
+      width: 40%;
+      animation: slide 1.2s ease-in-out infinite;
+    }
+
+    @keyframes slide {
+      0%   { transform: translateX(-100%); }
+      100% { transform: translateX(350%); }
+    }
+
+    /* ── success section ── */
+    .success-section {
+      margin-top: 20px;
+      display: none;
+    }
+    .success-section.visible { display: block; }
+
+    .success-box {
+      background: rgba(78,255,176,.06);
+      border: 1px solid var(--accent-dim);
+      border-radius: 3px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .success-icon {
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+
+    .success-text strong {
+      font-family: var(--display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+      display: block;
+    }
+    .success-text span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .download-btn {
+      margin-top: 12px;
+      width: 100%;
+      padding: 11px 24px;
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent-dim);
+      border-radius: 3px;
+      font-family: var(--display);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background .2s, color .2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .download-btn:hover { background: rgba(78,255,176,.1); }
+
+    /* ── error msg ── */
+    .err-msg {
+      font-size: 12px;
+      color: var(--warn);
+      margin-top: 7px;
+      display: none;
+    }
+    .err-msg.visible { display: block; }
+
+    /* ── footer ── */
+    .card-footer {
+      padding: 14px 32px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      background: rgba(78,255,176,.08);
+      border: 1px solid var(--accent-dim);
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 2px;
+    }
+
+    /* ── spinner ── */
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(0,0,0,.3);
+      border-top-color: #000;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="card">
+
+      <!-- Header -->
+      <div class="card-header">
+        <div class="logo-mark">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+            <rect x="2" y="2" width="7" height="7" fill="#000"/>
+            <rect x="13" y="2" width="7" height="7" fill="#000"/>
+            <rect x="2" y="13" width="7" height="7" fill="#000"/>
+            <rect x="13" y="13" width="4" height="4" fill="#000"/>
+          </svg>
+        </div>
+        <div>
+          <div class="card-title">Clerk User Exporter</div>
+          <div class="card-subtitle">Export all users to a CSV file via the Clerk API</div>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="card-body">
+
+        <label for="secretKey">Clerk Secret Key</label>
+
+        <div class="input-row">
+          <input
+            type="password"
+            id="secretKey"
+            class="key-input"
+            placeholder="sk_live_••••••••••••••••••••••"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="toggle-btn" id="toggleVisibility" title="Show/hide key" aria-label="Toggle key visibility">
+            👁
+          </button>
+        </div>
+
+        <div class="err-msg" id="errMsg">⚠ Please enter your Clerk secret key before exporting.</div>
+
+        <button class="export-btn" id="exportBtn">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M8 1v9M4 7l4 4 4-4M2 13h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Export Users
+        </button>
+
+        <!-- Status panel (SSE log) -->
+        <div class="status-panel" id="statusPanel">
+          <div class="status-header">
+            <div class="dot pulsing" id="statusDot"></div>
+            <span id="statusTitle">Fetching…</span>
+          </div>
+          <div class="prog-wrap">
+            <div class="prog-bar indeterminate" id="progBar"></div>
+          </div>
+          <div class="log-area" id="logArea"></div>
+        </div>
+
+        <!-- Success section -->
+        <div class="success-section" id="successSection">
+          <div class="success-box">
+            <div class="success-icon">✓</div>
+            <div class="success-text">
+              <strong id="successTitle">Export complete</strong>
+              <span id="successSub"></span>
+            </div>
+          </div>
+          <button class="download-btn" id="downloadBtn">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+              <path d="M8 1v9M4 7l4 4 4-4M2 13h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Download CSV
+          </button>
+        </div>
+
+      </div><!-- /card-body -->
+
+      <div class="card-footer">
+        <span>Your key is never stored or logged</span>
+        <span class="badge">Local</span>
+      </div>
+
+    </div><!-- /card -->
+  </div><!-- /page -->
+
+  <script>
+    const keyInput     = document.getElementById('secretKey');
+    const toggleBtn    = document.getElementById('toggleVisibility');
+    const exportBtn    = document.getElementById('exportBtn');
+    const statusPanel  = document.getElementById('statusPanel');
+    const statusDot    = document.getElementById('statusDot');
+    const statusTitle  = document.getElementById('statusTitle');
+    const progBar      = document.getElementById('progBar');
+    const logArea      = document.getElementById('logArea');
+    const successSect  = document.getElementById('successSection');
+    const successTitle = document.getElementById('successTitle');
+    const successSub   = document.getElementById('successSub');
+    const downloadBtn  = document.getElementById('downloadBtn');
+    const errMsg       = document.getElementById('errMsg');
+
+    let csvBlob = null;
+
+    // ── toggle visibility ─────────────────────────────────────────────────
+    toggleBtn.addEventListener('click', () => {
+      const isPass = keyInput.type === 'password';
+      keyInput.type = isPass ? 'text' : 'password';
+      toggleBtn.textContent = isPass ? '🙈' : '👁';
+    });
+
+    // ── helpers ───────────────────────────────────────────────────────────
+    function addLog(text, cls = '') {
+      const el = document.createElement('div');
+      el.className = 'log-line' + (cls ? ' ' + cls : '');
+      el.textContent = '› ' + text;
+      logArea.appendChild(el);
+      logArea.scrollTop = logArea.scrollHeight;
+    }
+
+    function reset() {
+      logArea.innerHTML = '';
+      statusPanel.classList.remove('visible');
+      successSect.classList.remove('visible');
+      statusDot.classList.add('pulsing');
+      progBar.classList.add('indeterminate');
+      statusTitle.textContent = 'Fetching…';
+      csvBlob = null;
+    }
+
+    function setError(msg) {
+      addLog(msg, 'error');
+      statusDot.classList.remove('pulsing');
+      statusTitle.textContent = 'Error';
+      progBar.style.width = '0%';
+      progBar.classList.remove('indeterminate');
+      exportBtn.disabled = false;
+      exportBtn.innerHTML = `
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M8 1v9M4 7l4 4 4-4M2 13h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Export Users`;
+    }
+
+    // ── export ────────────────────────────────────────────────────────────
+    exportBtn.addEventListener('click', () => {
+      const key = keyInput.value.trim();
+
+      if (!key) {
+        keyInput.classList.add('error');
+        errMsg.classList.add('visible');
+        return;
+      }
+
+      keyInput.classList.remove('error');
+      errMsg.classList.remove('visible');
+
+      reset();
+      exportBtn.disabled = true;
+      exportBtn.innerHTML = `<div class="spinner"></div> Exporting…`;
+      statusPanel.classList.add('visible');
+      successSect.classList.remove('visible');
+
+      const evtSource = new EventSource(`/export?key=${encodeURIComponent(key)}`);
+
+      evtSource.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+
+        if (msg.type === 'progress') {
+          addLog(msg.message);
+        }
+
+        if (msg.type === 'error') {
+          evtSource.close();
+          setError(msg.message);
+        }
+
+        if (msg.type === 'done') {
+          evtSource.close();
+
+          // decode base64 → CSV
+          const csvStr = atob(msg.csv);
+          csvBlob = new Blob([csvStr], { type: 'text/csv' });
+
+          // finish UI
+          statusDot.classList.remove('pulsing');
+          statusTitle.textContent = 'Done';
+          progBar.classList.remove('indeterminate');
+          progBar.style.width = '100%';
+          addLog(`All ${msg.total} users fetched successfully.`, 'accent');
+
+          successTitle.textContent = `${msg.total.toLocaleString()} users exported`;
+          successSub.textContent = `CSV is ready to download`;
+          successSect.classList.add('visible');
+
+          exportBtn.disabled = false;
+          exportBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M8 1v9M4 7l4 4 4-4M2 13h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Export Again`;
+        }
+      };
+
+      evtSource.onerror = () => {
+        evtSource.close();
+        setError('Connection lost. Is the server running?');
+        exportBtn.disabled = false;
+        exportBtn.innerHTML = `
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M8 1v9M4 7l4 4 4-4M2 13h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Export Users`;
+      };
+    });
+
+    // ── download ──────────────────────────────────────────────────────────
+    downloadBtn.addEventListener('click', () => {
+      if (!csvBlob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(csvBlob);
+      a.download = `clerk_users_${Date.now()}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    // clear error state on input
+    keyInput.addEventListener('input', () => {
+      keyInput.classList.remove('error');
+      errMsg.classList.remove('visible');
+    });
+  </script>
+</body>
+</html>

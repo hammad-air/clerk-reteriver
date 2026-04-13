@@ -1,0 +1,11 @@
+{
+  "name": "clerk-user-exporter",
+  "version": "1.0.0",
+  "description": "Web app to export Clerk users to CSV",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["clerk", "export", "csv"],
+  "license": "MIT"
+}
